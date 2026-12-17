@@ -42,6 +42,11 @@ simplification), `low_ram`.
 - A seed does not reproduce the PyTorch reference's mesh (MLX draws different noise).
 - The pipeline is cached between runs (one at a time).
 
+## Example
+
+[`examples/vecshape_mlx_image_to_mesh.json`](examples/vecshape_mlx_image_to_mesh.json): `LoadImage` -> `VecShapeGenerate` -> `SaveGLB`.
+For the full image-to-detailed-mesh chain see the example in comfyui-direct3d-v3-mlx.
+
 ## License
 
 MIT for this pack. VecShape-mlx is MIT with a FlashVDM notice; see its repository.

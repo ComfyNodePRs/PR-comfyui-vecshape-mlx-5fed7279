@@ -1,9 +1,13 @@
 import platform
+from contextlib import contextmanager
 
 import numpy as np
 import torch
+from comfy.model_management import throw_exception_if_processing_interrupted
+from comfy.utils import ProgressBar
 from comfy_api.latest import Types, io
 from PIL import Image
+from tqdm import tqdm
 
 from ..nodes_registry import comfy_node
 
@@ -35,6 +39,32 @@ def _get_pipeline(low_ram: bool):
         pipeline = VecShapePipeline.from_pretrained(local_files_only=True, low_ram=low_ram)
         _PIPELINE_CACHE[low_ram] = pipeline
     return pipeline
+
+
+@contextmanager
+def _comfy_progress(steps: int):
+    """VecShape-mlx has no step callback, but its sampler loops over a module-level tqdm: swap in one that
+    reports each step to ComfyUI and lets Cancel stop the run."""
+    from vecshape.schedulers import velocity_prediction_sampler_mlx as sampler
+
+    bar = ProgressBar(steps)
+
+    class ComfyTqdm(tqdm):
+        def __iter__(self):
+            done = 0
+            for item in super().__iter__():
+                bar.update_absolute(done)
+                throw_exception_if_processing_interrupted()
+                done += 1
+                yield item
+            bar.update_absolute(done)
+
+    original = sampler.tqdm
+    sampler.tqdm = ComfyTqdm
+    try:
+        yield
+    finally:
+        sampler.tqdm = original
 
 
 @comfy_node(name="VecShapeGenerate", description="VecShape MLX Generate Coarse Mesh")
@@ -77,14 +107,15 @@ class VecShapeGenerate(io.ComfyNode):
     def execute(cls, image, seed, num_latents, num_inference_steps, guidance_scale, target_faces, low_ram, mask=None) -> io.NodeOutput:
         _check_apple_silicon()
         pipeline = _get_pipeline(low_ram)
-        mesh = pipeline(
-            _to_pil(image, mask),
-            num_latents=num_latents,
-            num_inference_steps=num_inference_steps,
-            guidance_scale=guidance_scale,
-            seed=seed,
-            target_faces=target_faces or None,
-        )
+        with _comfy_progress(num_inference_steps):
+            mesh = pipeline(
+                _to_pil(image, mask),
+                num_latents=num_latents,
+                num_inference_steps=num_inference_steps,
+                guidance_scale=guidance_scale,
+                seed=seed,
+                target_faces=target_faces or None,
+            )
         vertices = torch.from_numpy(np.ascontiguousarray(mesh.vertices, dtype=np.float32)).unsqueeze(0)
         faces = torch.from_numpy(np.ascontiguousarray(mesh.faces, dtype=np.int64)).unsqueeze(0)
         return io.NodeOutput(Types.MESH(vertices=vertices, faces=faces))
