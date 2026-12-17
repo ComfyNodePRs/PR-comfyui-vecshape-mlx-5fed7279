@@ -5,7 +5,7 @@ ComfyUI node that generates a **coarse 3D mesh from one image** with
 Silicon via [MLX](https://github.com/ml-explore/mlx). It wraps
 [dgrauet/VecShape-mlx](https://github.com/dgrauet/VecShape-mlx); no PyTorch/CUDA/flash-attn needed.
 
-Pair it with [comfyui-direct3d-v3-mlx](../comfyui-direct3d-v3-mlx), which refines the mesh.
+Pair it with [comfyui-direct3d-v3-mlx](https://github.com/tanis2000/comfyui-direct3d-v3-mlx), which refines the mesh.
 
 ## Requirements
 
